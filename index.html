@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Game Board</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="config.js"></script>
+    <script src="ocr.js"></script>
+    <script src="ocr-auto.js"></script>
+    <!-- <link rel="icon" href="/Assets/KrakenLogo.png" /> -->
+  </head>
+  <body>
+    <script src="https://storage.ko-fi.com/cdn/scripts/overlay-widget.js"></script>
+    <script>
+      kofiWidgetOverlay.draw("gr3it", {
+        type: "floating-chat",
+        "floating-chat.donateButton.text": "Support me",
+        "floating-chat.donateButton.background-color": mainColor,
+        "floating-chat.donateButton.text-color": "#fff",
+      });
+    </script>
+    <script
+      async
+      src="https://www.googletagmanager.com/gtag/js?id=G-3C216P5B1F"
+    ></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag("js", new Date());
+
+      gtag("config", "G-3C216P5B1F");
+    </script>
+
+    <p>
+      Upload a screenshot of the board, or tap a square to change its chest
+    </p>
+    <label class="switch">
+      <input type="checkbox" id="mode-switch" />
+      <span class="slider round">
+        <span class="icon sun">☀️</span>
+        <span class="icon moon">🌙</span>
+      </span>
+    </label>
+
+    <script>
+      const modeSwitch = document.getElementById("mode-switch");
+      const root = document.documentElement;
+
+      modeSwitch.addEventListener("change", () => {
+        if (modeSwitch.checked) {
+          root.setAttribute("data-theme", "dark");
+          localStorage.setItem("theme", "dark");
+        } else {
+          root.setAttribute("data-theme", "light");
+          localStorage.setItem("theme", "light");
+        }
+      });
+
+      // Check for saved user preference, if any, on page load
+      document.addEventListener("DOMContentLoaded", () => {
+        const savedTheme = localStorage.getItem("theme") || "light";
+        root.setAttribute("data-theme", savedTheme);
+        modeSwitch.checked = savedTheme === "dark";
+      });
+    </script>
+
+    <p class="detect-note">
+      Works with every event, in normal or party mode: no setup needed
+    </p>
+
+    <div id="board" class="board">
+      <!-- JavaScript will generate the board here -->
+    </div>
+    <div class="button-container">
+      <input type="file" id="fileInput" name="Upload screenshot" disabled />
+      <label
+        for="fileInput"
+        id="fileInputLabel"
+        style="opacity: 0.5; cursor: not-allowed"
+        >Upload Screenshot</label
+      >
+
+      <button onclick="runAlgorithm()">Calculate</button>
+      <button onclick="resetBoard()">Reset</button>
+      <div
+        id="lib-error"
+        style="
+          color: #ff4444;
+          font-size: 0.8rem;
+          margin-top: 5px;
+          display: none;
+        "
+      >
+        Error in downloading image processing library. Change connection and try
+        again.
+      </div>
+    </div>
+
+    <div id="result"></div>
+    <p>
+      for problems contact me on discord at
+      <a href="https://discordapp.com/users/398500583071285260" target="_blank"
+        >greit</a
+      >
+    </p>
+    <img id="imageSrc" alt="No Image" style="display: none" />
+    <script>
+      const fileInput = document.getElementById("fileInput");
+      const fileInputLabel = document.getElementById("fileInputLabel");
+      const libError = document.getElementById("lib-error");
+
+      // --- Dynamic OpenCV Loader with Fallback ---
+      const opencvUrls = [
+        "./opencv.js",
+        "https://docs.opencv.org/4.9.0/opencv.js",
+        "https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js",
+        "https://unpkg.com/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js",
+      ];
+      let currentUrlIndex = 0;
+
+      function loadOpenCv() {
+        const url = opencvUrls[currentUrlIndex];
+        const script = document.createElement("script");
+        script.setAttribute("async", "");
+        script.setAttribute("type", "text/javascript");
+
+        script.onerror = () => {
+          currentUrlIndex++;
+          if (currentUrlIndex < opencvUrls.length) {
+            loadOpenCv();
+          } else {
+            libError.style.display = "block";
+          }
+        };
+
+        script.src = url;
+        document.body.appendChild(script);
+      }
+
+      var Module = {
+        onRuntimeInitialized() {
+          fileInput.disabled = false;
+          fileInputLabel.style.opacity = "1";
+          fileInputLabel.style.cursor = "pointer";
+          onOpenCvReady();
+        },
+      };
+
+      loadOpenCv();
+      // --- End of Loader ---
+
+      function getMaxProfit(board, row, col, steps, visited) {
+        if (steps.length == 16) {
+          return {
+            profit: steps.reduce(
+              (acc, step) => acc + board[step.row][step.col],
+              0,
+            ),
+            directions: steps.map((s) => s.direction).join(", "), // Traccia le direzioni e le converte in stringa
+          };
+        }
+
+        let directions = [
+          { dr: -1, dc: 0, dir: "u" },
+          { dr: 1, dc: 0, dir: "d" },
+          { dr: 0, dc: -1, dir: "l" },
+          { dr: 0, dc: 1, dir: "r" },
+        ];
+        let maxProfit = { profit: 0, directions: "" };
+
+        for (let i = 0; i < directions.length; i++) {
+          let newRow = row + directions[i].dr;
+          let newCol = col + directions[i].dc;
+
+          if (
+            newRow >= 0 &&
+            newRow < 9 &&
+            newCol >= 0 &&
+            newCol < 7 &&
+            !visited[newRow][newCol]
+          ) {
+            visited[newRow][newCol] = true;
+            steps.push({
+              row: newRow,
+              col: newCol,
+              direction: directions[i].dir,
+            });
+
+            let currentResult = getMaxProfit(
+              board,
+              newRow,
+              newCol,
+              steps,
+              visited,
+            );
+            if (currentResult.profit > maxProfit.profit) {
+              maxProfit = currentResult;
+            }
+
+            visited[newRow][newCol] = false;
+            steps.pop();
+          }
+        }
+
+        return maxProfit;
+      }
+
+      const board = document.getElementById("board");
+
+      // Initialize board with cells
+      for (let i = 0; i < 63; i++) {
+        const cell = document.createElement("div");
+        cell.classList.add("cell");
+        cell.dataset.value = "0"; // Default value
+        cell.dataset.id = i;
+
+        if (i == 31) {
+          cell.classList.add("selected-character");
+        } else {
+          cell.addEventListener("click", () => selectChest(cell));
+        }
+        board.appendChild(cell);
+      }
+
+      function setCell(cell, value) {
+        cell.className = "cell"; // Reset classes
+        cell.dataset.value = value;
+        if (value != 0) {
+          cell.classList.add("selected-" + value);
+        }
+      }
+
+      function selectChest(cell) {
+        // Cycle through the values 0, 5, 10, 25 when the cell is clicked
+        const values = ["0", "5", "11", "28"];
+        let nextValue =
+          values[(values.indexOf(cell.dataset.value) + 1) % values.length];
+        setCell(cell, nextValue);
+      }
+
+      function runAlgorithm() {
+        document.querySelectorAll(".path-cell").forEach((element) => {
+          // Rimuove tutte le classi tranne "cell"
+          const classes = [...element.classList]; // Converte classList in un array
+          classes.forEach((cls) => {
+            if (
+              cls !== "cell" &&
+              cls !== "selected-5" &&
+              cls !== "selected-11" &&
+              cls !== "selected-28" &&
+              cls !== "selected-character"
+            ) {
+              element.classList.remove(cls);
+            }
+          });
+        });
+        // Convert board to a 2D array
+        let grid = [];
+        for (let i = 0; i < 9; i++) {
+          let row = [];
+          for (let j = 0; j < 7; j++) {
+            let cell = board.children[i * 7 + j];
+            row.push(parseInt(cell.dataset.value, 10));
+          }
+          grid.push(row);
+        }
+
+        let startRow = 4,
+          startCol = 3;
+        let visited = Array.from({ length: 9 }, () => Array(7).fill(false));
+        visited[startRow][startCol] = true;
+
+        // Eseguire il backtracking dalla posizione iniziale
+        let result = getMaxProfit(
+          grid,
+          startRow,
+          startCol,
+          [{ row: startRow, col: startCol }],
+          visited,
+        );
+
+        let currentRow = startRow;
+        let currentCol = startCol;
+        let first = result.directions[2];
+
+        board.children[currentRow * 7 + currentCol].classList.add("path-cell");
+        board.children[currentRow * 7 + currentCol].classList.add("s" + first);
+
+        let prevPos = null;
+        let prevDir = null;
+
+        result.directions.split(", ").forEach((dir) => {
+          if (prevPos !== null && prevDir != null) {
+            board.children[prevPos].classList.add(prevDir + dir);
+          }
+
+          switch (dir) {
+            case "u":
+              currentRow--;
+              prevDir = "d";
+              break;
+            case "d":
+              currentRow++;
+              prevDir = "u";
+              break;
+            case "l":
+              currentCol--;
+              prevDir = "r";
+              break;
+            case "r":
+              currentCol++;
+              prevDir = "l";
+              break;
+          }
+          if (dir) {
+            board.children[currentRow * 7 + currentCol].classList.add(
+              "path-cell",
+            );
+            board.children[currentRow * 7 + currentCol].classList.add(
+              "arrow-" + dir,
+            );
+          }
+
+          prevPos = currentRow * 7 + currentCol;
+        });
+
+        board.children[prevPos].classList.add(prevDir + "f");
+      }
+
+      function resetBoard() {
+        // Reset the result text if there's any
+        document.getElementById("result").textContent = "";
+
+        // Iterate over each cell and reset it, except the center cell
+        for (let i = 0; i < board.children.length; i++) {
+          const cell = board.children[i];
+
+          if (i === 31) {
+            // Keep the character at the center
+            cell.className = "cell selected-character";
+          } else {
+            cell.dataset.value = "0"; // Reset value
+            cell.className = "cell"; // Reset classes
+          }
+
+          // Remove path class if it exists
+          cell.classList.remove("path-cell");
+        }
+      }
+    </script>
+    <script type="text/javascript">
+      const rootStyle = document.documentElement.style;
+
+      // function to update the CSS variable
+      function updateCellColorVar() {
+        if (
+          typeof mainColor !== "undefined" &&
+          typeof partyColor !== "undefined"
+        ) {
+          rootStyle.setProperty("--normal", mainColor);
+          rootStyle.setProperty("--party", partyColor);
+        }
+
+        if (typeof characterAsset !== "undefined") {
+          rootStyle.setProperty(
+            "--character-asset",
+            `url("${characterAsset}")`,
+          );
+        }
+
+        rootStyle.setProperty("--cells-color", "var(--normal)");
+      }
+
+      // initialize on page load
+      updateCellColorVar();
+
+      let imgElement = document.getElementById("imageSrc");
+      let inputElement = document.getElementById("fileInput");
+      let template;
+
+      inputElement.addEventListener(
+        "change",
+        (e) => {
+          if (e.target.files && e.target.files[0]) {
+            imgElement.src = URL.createObjectURL(e.target.files[0]);
+          }
+        },
+        false,
+      );
+
+      function onOpenCvReady() {
+        loadTemplate();
+      }
+
+      function loadTemplate() {
+        const img = new Image();
+        img.src = "./template.png"; // Make sure this file exists in your directory
+        img.onload = () => {
+          template = cv.imread(img);
+          cv.cvtColor(template, template, cv.COLOR_RGBA2GRAY);
+        };
+      }
+
+      imgElement.onload = function () {
+        resetBoard();
+        resetBoard();
+
+        let src = cv.imread(imgElement);
+
+        // Automatic grid detection; falls back to the config.js border colors
+        let board = findBoardCoordinatesAuto(src);
+        if (!board.isValid) {
+          console.warn("auto board detection failed at:", board.stage, board);
+          board = findBoardCoordinates(src);
+        }
+        let { P1x, P1y, P2x, P2y, point1, point2, ratio, isValid } = board;
+
+        if (!isValid) {
+          alert(
+            "Board seemed to not be identified correctly, if chest doesn't match the game contact me on discord",
+          );
+        }
+
+        if (P1x && P1y && P2x && P2y) {
+          // Divide the grid into 7x9 cells and get the predominant color for each cell
+          const cellWidth = (point2.x - point1.x) / 7;
+          const cellHeight = (point2.y - point1.y) / 9;
+
+          // Chest colors measured from the screenshot itself (any event, party or not)
+          const auto = readBoardAuto(src, { P1x, P1y, P2x, P2y });
+
+          for (let row = 0; row < 9; row++) {
+            for (let col = 0; col < 7; col++) {
+              if (row == 4 && col == 3) continue;
+              let cellRect = new cv.Rect(
+                point1.x + col * cellWidth + cellWidth * 0.2,
+                point1.y + row * cellHeight + cellHeight * 0.3,
+                cellWidth * 0.6,
+                cellHeight * 0.4,
+              );
+              let cell = src.roi(cellRect);
+              let colorName = auto.labels[row][col];
+              if (colorName == "red") {
+                const cell = document.querySelector(
+                  `[data-id="${col + row * 7}"]`,
+                );
+                setCell(cell, "28");
+              }
+              if (colorName == "purple") {
+                const cell = document.querySelector(
+                  `[data-id="${col + row * 7}"]`,
+                );
+                setCell(cell, "11");
+              }
+              if (colorName == "green") {
+                const cell = document.querySelector(
+                  `[data-id="${col + row * 7}"]`,
+                );
+                setCell(cell, "5");
+              }
+              cell.delete();
+            }
+          }
+        } else {
+          alert(
+            "The board seemed to have be not correctly identified, contact me on discord",
+          );
+        }
+
+        // Clean up
+        src.delete();
+      };
+    </script>
+
+    <!-- Modal HTML -->
+    <div class="modal-overlay" id="modalOverlay">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">Support my work</span>
+          <button class="modal-close" id="modalClose">&times;</button>
+        </div>
+        <div class="modal-description">
+          If you found this website useful, instead of buying an extra pack in
+          survivor for just some extra gems, consider leaving a small donation
+          to support my work. Your support will be greatly appreciated!
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Get modal elements
+      const modalOverlay = document.getElementById("modalOverlay");
+      const modalClose = document.getElementById("modalClose");
+
+      function setCookie(name, value, hours) {
+        const d = new Date();
+        d.setTime(d.getTime() + hours * 60 * 60 * 1000);
+        let expires = "expires=" + d.toUTCString();
+        document.cookie = name + "=" + value + ";" + expires + ";path=/";
+      }
+
+      function getCookie(name) {
+        let nameEQ = name + "=";
+        let ca = document.cookie.split(";");
+        for (let i = 0; i < ca.length; i++) {
+          let c = ca[i];
+          while (c.charAt(0) == " ") c = c.substring(1, c.length);
+          if (c.indexOf(nameEQ) == 0)
+            return c.substring(nameEQ.length, c.length);
+        }
+        return null;
+      }
+
+      // Function to show the modal
+      function showModal() {
+        if (!getCookie("modalClosed")) {
+          modalOverlay.style.display = "flex";
+        }
+      }
+
+      // Function to close the modal
+      function closeModal() {
+        modalOverlay.style.display = "none";
+        setCookie("modalClosed", "true", 24);
+      }
+
+      // Event listeners for closing the modal
+      modalClose.addEventListener("click", closeModal);
+      modalOverlay.addEventListener("click", (event) => {
+        if (event.target === modalOverlay) {
+          closeModal();
+        }
+      });
+
+      // Show the modal when the page loads
+      document.addEventListener("DOMContentLoaded", () => {
+        showModal();
+      });
+    </script>
+  </body>
+</html>

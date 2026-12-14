@@ -1,0 +1,278 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>OpenCV.js Board Tester</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        background: #f0f0f0;
+        color: #333;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px;
+      }
+      .controls {
+        background: #fff;
+        padding: 10px 20px;
+        border: 1px solid #ccc;
+        margin-bottom: 20px;
+        display: flex;
+        gap: 20px;
+        align-items: center;
+      }
+      canvas {
+        border: 1px solid #999;
+        max-width: 100%;
+      }
+      #status {
+        font-size: 0.8rem;
+        color: #888;
+        margin-top: 10px;
+      }
+      #imageSrc {
+        display: none;
+      }
+      #error-log {
+        width: 100%;
+        max-width: 800px;
+        margin-top: 20px;
+        padding: 15px;
+        background: #fff0f0;
+        border: 2px solid #ff0000;
+        border-radius: 8px;
+        color: #d00;
+        font-family: monospace;
+        white-space: pre-wrap;
+        display: none; /* Hidden by default */
+      }
+      #error-log h3 {
+        margin: 0 0 10px 0;
+        font-size: 1.1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="controls">
+      <div>
+        <label>Upload: </label>
+        <input type="file" id="fileInput" />
+      </div>
+      <div>
+        <label>
+          <input type="checkbox" id="partyToggle"> Party Mode
+        </label>
+      </div>
+    </div>
+
+    <img id="imageSrc" alt="No Image" />
+    <canvas id="canvasOutput"></canvas>
+
+    <p id="status">Starting OpenCV.js download...</p>
+
+    <div id="error-log">
+      <h3>Error Log</h3>
+      <div id="error-content"></div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="ocr.js"></script>
+    <script type="text/javascript">
+      let currentMode = "normal";
+      let imgElement = document.getElementById("imageSrc");
+      let inputElement = document.getElementById("fileInput");
+      const partyToggle = document.getElementById("partyToggle");
+      const errorLog = document.getElementById("error-log");
+      const errorContent = document.getElementById("error-content");
+      const statusElement = document.getElementById("status");
+
+      function logError(error, context = "") {
+        console.error(error);
+        errorLog.style.display = "block";
+        const timestamp = new Date().toLocaleTimeString();
+        const errorMessage = error instanceof Error ? error.stack || error.message : JSON.stringify(error);
+        errorContent.innerHTML += `[${timestamp}] ${context ? context + ": " : ""}${errorMessage}\n\n`;
+      }
+
+      window.onerror = function(message, source, lineno, colno, error) {
+        logError(error || message, `Global Error (${source}:${lineno}:${colno})`);
+      };
+
+      // --- Dynamic OpenCV Loader with Fallback ---
+      const opencvUrls = [
+        "./opencv.js",
+        "https://docs.opencv.org/4.9.0/opencv.js",
+        "https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js",
+        "https://unpkg.com/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js"
+      ];
+      let currentUrlIndex = 0;
+
+      function loadOpenCv() {
+        const url = opencvUrls[currentUrlIndex];
+        const providerName = new URL(url, location.href).hostname || "local file";
+        
+        statusElement.innerHTML = `Attempting to download OpenCV.js from ${providerName}...`;
+        statusElement.style.color = "blue";
+
+        const script = document.createElement("script");
+        script.setAttribute("async", "");
+        script.setAttribute("type", "text/javascript");
+        
+        script.onload = () => {
+          statusElement.innerHTML = `Script downloaded from ${providerName}. Initializing WebAssembly...`;
+          statusElement.style.color = "orange";
+        };
+
+        script.onerror = () => {
+          logError(`Failed to load from ${url}`, "Library Download");
+          currentUrlIndex++;
+          
+          if (currentUrlIndex < opencvUrls.length) {
+            statusElement.innerHTML = `Primary source failed. Retrying with fallback ${currentUrlIndex}...`;
+            loadOpenCv(); // Try next URL
+          } else {
+            statusElement.innerHTML = "All sources failed. Check your connection or firewall (OpenCV is ~9MB).";
+            statusElement.style.color = "red";
+          }
+        };
+
+        script.src = url;
+        document.body.appendChild(script);
+      }
+
+      // Initialize Module for OpenCV
+      var Module = {
+        onRuntimeInitialized() {
+          try {
+            statusElement.innerHTML = "OpenCV.js is ready.";
+            statusElement.style.color = "green";
+          } catch (err) {
+            logError(err, "OpenCV Initialization Error");
+          }
+        },
+      };
+
+      // Start loading
+      loadOpenCv();
+      // --- End of Loader ---
+
+      partyToggle.addEventListener("change", () => {
+        currentMode = partyToggle.checked ? "party" : "normal";
+        if (imgElement.complete && imgElement.src && imgElement.src !== "") {
+          processImage();
+        }
+      });
+
+      inputElement.addEventListener("change", (e) => {
+        try {
+          if (e.target.files && e.target.files[0]) {
+            imgElement.src = URL.createObjectURL(e.target.files[0]);
+          }
+        } catch (err) {
+          logError(err, "File Upload Error");
+        }
+      }, false);
+
+      function drawCircleAroundColor(src, colorName, centerX, centerY) {
+        let color;
+        switch (colorName) {
+          case "red": color = new cv.Scalar(226, 54, 54, 255); break;
+          case "green": color = new cv.Scalar(130, 221, 85, 255); break;
+          case "purple": color = new cv.Scalar(132, 94, 194, 255); break;
+          default: color = new cv.Scalar(255, 255, 255, 255); break;
+        }
+        cv.circle(src, new cv.Point(centerX, centerY), 8, color, 2);
+      }
+
+      function processImage() {
+        if (typeof cv === 'undefined') {
+          logError("OpenCV.js is not yet loaded or failed to initialize.", "Library Missing");
+          statusElement.innerHTML = "Error: OpenCV not found. Try refreshing.";
+          statusElement.style.color = "red";
+          return;
+        }
+
+        let src;
+        try {
+          src = cv.imread(imgElement);
+          let { point1, point2, isValid, P1x, P1y, P2x, P2y } = findBoardCoordinates(src);
+          if (!point1 || !point2) {
+            logError(`Board not found (P1=${P1x},${P1y} P2=${P2x},${P2y}). Border color does not match targetTop/targetBottom in config.js.`, "Detection");
+          }
+
+          if (point1 && point2) {
+            cv.rectangle(src, point1, point2, [0, 255, 0, 255], 2, cv.LINE_8, 0);
+
+            const cellWidth = (point2.x - point1.x) / 7;
+            const cellHeight = (point2.y - point1.y) / 9;
+
+            for (let row = 0; row < 9; row++) {
+              for (let col = 0; col < 7; col++) {
+                let cellRect = new cv.Rect(
+                  point1.x + col * cellWidth + cellWidth * 0.2,
+                  point1.y + row * cellHeight + cellHeight * 0.3,
+                  cellWidth * 0.6,
+                  cellHeight * 0.4
+                );
+                
+                let cell = src.roi(cellRect);
+                let mean = cv.mean(cell);
+                const isAroundCenter = (row == 3 && col == 3) || (row == 5 && col == 3) || (row == 4 && col == 2) || (row == 4 && col == 4);
+                let colorName = getColorName(cell, currentMode, !isAroundCenter);
+                
+                let r = Math.round(mean[0]);
+                let g = Math.round(mean[1]);
+                let b = Math.round(mean[2]);
+                let rgbText = `(${r},${g},${b})`;
+
+                // Draw cell rectangle
+                cv.rectangle(src, new cv.Point(cellRect.x, cellRect.y), 
+                             new cv.Point(cellRect.x + cellRect.width, cellRect.y + cellRect.height), 
+                             [255, 0, 0, 255], 1);
+
+                // Draw chest indicator circle
+                drawCircleAroundColor(src, colorName, cellRect.x + cellRect.width/2, cellRect.y + cellRect.height/2);
+
+                const fontFace = cv.FONT_HERSHEY_SIMPLEX;
+                const targetWidth = cellWidth * 0.95; 
+                const charWidthAtScale1 = 18;
+                const estimatedBaseWidth = rgbText.length * charWidthAtScale1;
+                let fontScale = targetWidth / estimatedBaseWidth;
+                
+                if (fontScale > 0.8) fontScale = 0.8;
+                
+                let estimatedFinalWidth = rgbText.length * charWidthAtScale1 * fontScale;
+                let textX = point1.x + col * cellWidth + (cellWidth - estimatedFinalWidth) / 2;
+                let textY = cellRect.y - 5; 
+
+                cv.putText(
+                  src, 
+                  rgbText, 
+                  new cv.Point(textX, textY), 
+                  fontFace, 
+                  fontScale, 
+                  [0, 0, 0, 255], 
+                  1, 
+                  cv.LINE_AA
+                );
+
+                cell.delete();
+              }
+            }
+          }
+
+          cv.imshow("canvasOutput", src);
+        } catch (err) {
+          logError(err, "Processing Error");
+        } finally {
+          if (src) src.delete();
+        }
+      }
+
+      imgElement.onload = function () {
+        processImage();
+      };
+    </script>
+  </body>
+</html>

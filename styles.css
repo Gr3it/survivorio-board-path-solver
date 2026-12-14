@@ -1,0 +1,451 @@
+@import url("https://fonts.googleapis.com/css2?family=Poppins&display=swap");
+:root {
+  --normal: #c974d4; /* Fallback, overridden by config.js mainColor */
+  --party: #ea659c; /* Fallback, overridden by config.js partyColor */
+  --background-color: #ebfcef; /* Light mode background */
+  --text-color: #000; /* Light mode text */
+  --button-bg-color: var(--normal); /* Light mode button background */
+  --cells-color: var(--normal);
+  --cells-bg: #6e3e2b;
+
+  font-size: min(3vw, 16px);
+}
+
+[data-theme="dark"] {
+  --background-color: #121212; /* Dark mode background */
+  --text-color: #e0e0e0; /* Dark mode text */
+  --button-bg-color: var(--normal); /* Dark mode button background */
+  --cells-color: var(--normal);
+  --cells-bg: #6e3e2b;
+}
+
+body {
+  background-color: var(--background-color);
+  color: var(--text-color);
+  margin: 0rem;
+}
+
+/* Auto-detection note above the board */
+.detect-note {
+  margin: 0 0 15px;
+  font-family: sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
+
+.button-container {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.25rem; /* Adjust as needed */
+  gap: 0.3125rem;
+}
+
+input {
+  display: none;
+}
+
+button,
+input + label {
+  padding: 0.625rem 1.25rem;
+  background-color: var(--button-bg-color);
+  color: white;
+  border: none;
+  border-radius: 0.3125rem;
+  cursor: pointer;
+  transition: background-color 0.3s;
+  font-size: 1rem;
+}
+
+* {
+  box-sizing: border-box; /* Ensures consistent box-sizing */
+}
+
+button:hover {
+  background-color: var(--button-bg-color);
+}
+html {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100% - 4.6875rem);
+  font-family: "Poppins", sans-serif;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(7, 3.125rem);
+  grid-gap: 0.3125rem;
+}
+.cell {
+  color: var(--cells-color);
+  width: 3.125rem;
+  height: 3.125rem;
+  background-color: var(--cells-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  position: relative;
+}
+p,
+h1,
+h2,
+h3,
+h4 {
+  max-width: 23.75rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+h2 {
+  white-space: nowrap;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.logo-container {
+  width: 23.75rem;
+  overflow: visible;
+}
+
+.arrow-l::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(1.5625rem);
+  width: 100%;
+  height: 100%;
+  background-image: url("./Icons/left.svg");
+  background-size: 1.25rem 1.25rem;
+  background-repeat: no-repeat;
+  background-position: center;
+  z-index: 1;
+}
+.arrow-r::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-1.5625rem);
+  width: 100%;
+  height: 100%;
+  background-image: url("./Icons/right.svg");
+  background-size: 1.25rem 1.25rem;
+  background-repeat: no-repeat;
+  background-position: center;
+  z-index: 1;
+}
+.arrow-u::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(0, 1.5625rem);
+  width: 100%;
+  height: 100%;
+  background-image: url("./Icons/up.svg");
+  background-size: 1.25rem 1.25rem;
+  background-repeat: no-repeat;
+  background-position: center;
+  z-index: 1;
+}
+.arrow-d::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(0, -1.5625rem);
+  width: 100%;
+  height: 100%;
+  background-image: url("./Icons/down.svg");
+  background-size: 1.25rem 1.25rem;
+  background-repeat: no-repeat;
+  background-position: center;
+  z-index: 1;
+}
+
+.path-cell::after {
+  content: "";
+  position: absolute;
+  background-color: var(--cells-bg);
+  top: -5px;
+  left: -5px;
+  right: -5px;
+  bottom: -5px;
+  z-index: -1;
+}
+
+.ur::after {
+  border-bottom: 5px solid var(--text-color);
+  border-left: 5px solid var(--text-color);
+}
+
+.ud::after {
+  border-right: 5px solid var(--text-color);
+  border-left: 5px solid var(--text-color);
+}
+
+.ul::after {
+  border-right: 5px solid var(--text-color);
+  border-bottom: 5px solid var(--text-color);
+}
+
+.ru::after {
+  border-bottom: 5px solid var(--text-color);
+  border-left: 5px solid var(--text-color);
+}
+
+.rd::after {
+  border-top: 5px solid var(--text-color);
+  border-left: 5px solid var(--text-color);
+}
+
+.rl::after {
+  border-top: 5px solid var(--text-color);
+  border-bottom: 5px solid var(--text-color);
+}
+
+.du::after {
+  border-right: 5px solid var(--text-color);
+  border-left: 5px solid var(--text-color);
+}
+
+.dr::after {
+  border-top: 5px solid var(--text-color);
+  border-left: 5px solid var(--text-color);
+}
+
+.dl::after {
+  border-top: 5px solid var(--text-color);
+  border-right: 5px solid var(--text-color);
+}
+
+.lu::after {
+  border-right: 5px solid var(--text-color);
+  border-bottom: 5px solid var(--text-color);
+}
+
+.lr::after {
+  border-top: 5px solid var(--text-color);
+  border-bottom: 5px solid var(--text-color);
+}
+
+.ld::after {
+  border-top: 5px solid var(--text-color);
+  border-right: 5px solid var(--text-color);
+}
+
+.uf::after {
+  border-right: 5px solid var(--text-color);
+  border-bottom: 5px solid var(--text-color);
+  border-left: 5px solid var(--text-color);
+}
+
+.rf::after {
+  border-top: 5px solid var(--text-color);
+  border-bottom: 5px solid var(--text-color);
+  border-left: 5px solid var(--text-color);
+}
+
+.df::after {
+  border-top: 5px solid var(--text-color);
+  border-right: 5px solid var(--text-color);
+  border-left: 5px solid var(--text-color);
+}
+
+.lf::after {
+  border-top: 5px solid var(--text-color);
+  border-right: 5px solid var(--text-color);
+  border-bottom: 5px solid var(--text-color);
+}
+
+.su::after {
+  border-right: 5px solid var(--text-color);
+  border-bottom: 5px solid var(--text-color);
+  border-left: 5px solid var(--text-color);
+}
+
+.sr::after {
+  border-top: 5px solid var(--text-color);
+  border-bottom: 5px solid var(--text-color);
+  border-left: 5px solid var(--text-color);
+}
+
+.sd::after {
+  border-top: 5px solid var(--text-color);
+  border-right: 5px solid var(--text-color);
+  border-left: 5px solid var(--text-color);
+}
+
+.sl::after {
+  border-top: 5px solid var(--text-color);
+  border-right: 5px solid var(--text-color);
+  border-bottom: 5px solid var(--text-color);
+}
+
+.path-cell {
+  background-color: var(--cells-bg);
+}
+.selected-5 {
+  background-size: 2.5rem;
+  background-image: url("/Assets/box_2.png");
+}
+.selected-11 {
+  background-size: 2.5rem;
+  background-image: url("/Assets/box_3.png");
+}
+.selected-28 {
+  background-size: 2.8125rem;
+  background-image: url("/Assets/box_4.png");
+}
+.selected-character {
+  background-image: var(--character-asset);
+}
+
+.switch {
+  position: absolute;
+  top: 2rem;
+  right: 2rem;
+  display: inline-block;
+  width: 3.75rem;
+  height: 2.125rem;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc; /* Grayscale background */
+  -webkit-transition: 0.4s;
+  transition: 0.4s;
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 1.625rem;
+  width: 1.625rem;
+  left: 0.25rem;
+  bottom: 0.25rem;
+  background-color: white;
+  -webkit-transition: 0.4s;
+  transition: 0.4s;
+}
+
+input:checked + .slider {
+  background-color: #757575; /* Darker gray when toggled */
+}
+
+input:focus + .slider {
+  box-shadow: 0 0 0.0625rem #2196f3;
+}
+
+input:checked + .slider:before {
+  -webkit-transform: translateX(1.625rem);
+  -ms-transform: translateX(1.625rem);
+  transform: translateX(1.625rem);
+}
+
+/* Rounded sliders */
+.slider.round {
+  border-radius: 2.125rem;
+}
+
+.slider.round:before {
+  border-radius: 50%;
+}
+
+/* Icon styles */
+.icon {
+  display: none;
+  position: absolute;
+  font-size: 1.25rem;
+  line-height: 2.125rem; /* Align vertically */
+  color: white;
+}
+
+/* Display sun icon when unchecked */
+input:not(:checked) + .slider .sun {
+  display: block;
+  left: 0.1875rem;
+}
+
+/* Display moon icon when checked */
+input:checked + .slider .moon {
+  display: block;
+  right: 0.1875rem;
+}
+
+.a {
+  color: blue;
+}
+
+/* Modal styles */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.65);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal {
+  background: var(--background-color);
+  color: var(--text-color);
+  padding: 1.25rem;
+  border-radius: 0.625rem;
+  position: relative;
+  width: 90%;
+  max-width: 25rem;
+  text-align: center;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-title {
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
+.modal-close:hover {
+  background-color: rgba(0, 0, 0, 0.3);
+}
+.modal-close {
+  padding: 0;
+  padding: 0 0.5rem;
+  background: none;
+  border: none;
+  font-size: 2rem;
+  cursor: pointer;
+  color: red;
+}
+
+.modal-description {
+  margin-top: 1rem;
+  font-size: 1rem;
+}
